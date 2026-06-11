@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Compression Inspector</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f0f2f5;
+      color: #1a1a2e;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #1a1a2e;
+      color: #fff;
+      padding: 1.25rem 2rem;
+    }
+
+    header h1 { font-size: 1.25rem; font-weight: 600; }
+    header .subtitle { font-size: 0.85rem; color: #8888aa; margin-top: 0.25rem; }
+
+    main { max-width: 960px; margin: 2rem auto; padding: 0 1rem; }
+
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .card h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      color: #1a1a2e;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .negotiation-flow {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .negotiation-box {
+      flex: 1;
+      min-width: 250px;
+      padding: 1rem;
+      border-radius: 6px;
+      border: 1px solid #e0e0e0;
+    }
+
+    .negotiation-box h3 {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #888;
+      margin-bottom: 0.5rem;
+    }
+
+    .negotiation-box .value {
+      font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+      font-size: 0.85rem;
+      font-weight: 600;
+      word-break: break-all;
+    }
+
+    .negotiation-arrow {
+      font-size: 1.5rem;
+      color: #667eea;
+      flex-shrink: 0;
+    }
+
+    .algo-badge {
+      display: inline-block;
+      padding: 0.3rem 0.8rem;
+      border-radius: 4px;
+      font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .algo-badge.br { background: #667eea; }
+    .algo-badge.gzip { background: #f59e0b; }
+    .algo-badge.deflate { background: #8b5cf6; }
+    .algo-badge.none { background: #9ca3af; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+    }
+
+    .stat-group h3 {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #888;
+      margin-bottom: 0.75rem;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.4rem 0;
+      border-bottom: 1px solid #f0f0f0;
+      font-size: 0.9rem;
+    }
+
+    .stat-row:last-child { border-bottom: none; }
+    .stat-label { color: #666; }
+    .stat-value { font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace; font-weight: 600; }
+
+    .bar-chart { margin-top: 1rem; }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 0.75rem;
+      font-size: 0.85rem;
+    }
+
+    .bar-label {
+      width: 100px;
+      flex-shrink: 0;
+      color: #666;
+    }
+
+    .bar-track {
+      flex: 1;
+      background: #f0f2f5;
+      border-radius: 4px;
+      height: 28px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.4s ease;
+      display: flex;
+      align-items: center;
+      padding-left: 8px;
+      font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+      font-size: 0.75rem;
+      color: #fff;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .bar-fill.original { background: #e74c3c; }
+    .bar-fill.compressed { background: #27ae60; }
+
+    .error-msg {
+      color: #e74c3c;
+      padding: 1rem;
+      background: #fdf0ef;
+      border-radius: 6px;
+      display: none;
+    }
+
+    .demo-content {
+      max-height: 200px;
+      overflow-y: auto;
+      background: #fafafa;
+      border: 1px solid #eee;
+      border-radius: 4px;
+      padding: 1rem;
+      font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+      font-size: 0.75rem;
+      line-height: 1.5;
+      color: #555;
+    }
+
+    .refresh-btn {
+      padding: 0.5rem 1.2rem;
+      border: 2px solid #667eea;
+      border-radius: 6px;
+      background: #667eea;
+      color: #fff;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 500;
+      transition: all 0.15s ease;
+      margin-top: 1rem;
+    }
+
+    .refresh-btn:hover { background: #5a6fd6; border-color: #5a6fd6; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Compression Inspector</h1>
+    <div class="subtitle">See how your browser and server negotiate compression automatically</div>
+  </header>
+
+  <main>
+    <div class="card">
+      <h2>Content Negotiation</h2>
+      <div class="negotiation-flow">
+        <div class="negotiation-box">
+          <h3>Browser Sent (Accept-Encoding)</h3>
+          <div class="value" id="accept-encoding">&mdash;</div>
+        </div>
+        <div class="negotiation-arrow">&rarr;</div>
+        <div class="negotiation-box">
+          <h3>Server Chose (Content-Encoding)</h3>
+          <div class="value" id="content-encoding">&mdash;</div>
+        </div>
+      </div>
+      <div id="error" class="error-msg"></div>
+      <button class="refresh-btn" id="refresh-btn">Refresh</button>
+    </div>
+
+    <div class="card">
+      <h2>Compression Stats</h2>
+      <div class="stats-grid">
+        <div class="stat-group">
+          <h3>Server-Side</h3>
+          <div class="stat-row">
+            <span class="stat-label">Algorithm</span>
+            <span class="stat-value" id="srv-algorithm">&mdash;</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Content-Encoding</span>
+            <span class="stat-value" id="srv-encoding">&mdash;</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Original Size</span>
+            <span class="stat-value" id="srv-original">&mdash;</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Compressed Size</span>
+            <span class="stat-value" id="srv-compressed">&mdash;</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Ratio</span>
+            <span class="stat-value" id="srv-ratio">&mdash;</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Bytes Saved</span>
+            <span class="stat-value" id="srv-saved">&mdash;</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Compression Time</span>
+            <span class="stat-value" id="srv-time">&mdash;</span>
+          </div>
+        </div>
+        <div class="stat-group">
+          <h3>Browser-Side</h3>
+          <div class="stat-row">
+            <span class="stat-label">Transfer Size</span>
+            <span class="stat-value" id="brw-transfer">&mdash;</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">TTFB</span>
+            <span class="stat-value" id="brw-ttfb">&mdash;</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Transfer Time</span>
+            <span class="stat-value" id="brw-total">&mdash;</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Download Time</span>
+            <span class="stat-value" id="brw-download">&mdash;</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Size Comparison</h2>
+      <div class="bar-chart">
+        <div class="bar-row">
+          <span class="bar-label">Original</span>
+          <div class="bar-track">
+            <div class="bar-fill original" id="bar-original" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">Compressed</span>
+          <div class="bar-track">
+            <div class="bar-fill compressed" id="bar-compressed" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Sample Payload Preview</h2>
+      <div class="demo-content" id="payload-preview">Loading...</div>
+    </div>
+  </main>
+
+  <script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const errorEl = $('error');
+
+  function formatBytes(bytes) {
+    if (bytes === 0) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  }
+
+  function showError(msg) {
+    errorEl.textContent = msg;
+    errorEl.style.display = 'block';
+  }
+
+  function clearError() {
+    errorEl.style.display = 'none';
+    errorEl.textContent = '';
+  }
+
+  function algoClass(algo) {
+    if (['br', 'gzip', 'deflate', 'none'].includes(algo)) return algo;
+    return 'none';
+  }
+
+  function updateNegotiation(headers) {
+    const acceptEncoding = headers.get('X-Accept-Encoding') || 'none';
+    const algorithm = headers.get('X-Compression-Algorithm') || 'none';
+    const contentEncoding = headers.get('Content-Encoding') || 'none';
+
+    $('accept-encoding').textContent = acceptEncoding;
+    $('content-encoding').innerHTML = '<span class="algo-badge ' + algoClass(algorithm) + '">' + contentEncoding + '</span>';
+  }
+
+  function updateServerStats(headers) {
+    const original = parseInt(headers.get('X-Original-Size'), 10);
+    const compressed = parseInt(headers.get('X-Compressed-Size'), 10);
+    const algorithm = headers.get('X-Compression-Algorithm');
+    const timeMs = parseFloat(headers.get('X-Compression-Time-Ms'));
+    const contentEncoding = headers.get('Content-Encoding') || 'none';
+
+    const ratio = original > 0 ? ((1 - compressed / original) * 100).toFixed(1) : '0.0';
+    const saved = original - compressed;
+
+    $('srv-algorithm').textContent = algorithm;
+    $('srv-encoding').textContent = contentEncoding;
+    $('srv-original').textContent = formatBytes(original);
+    $('srv-compressed').textContent = formatBytes(compressed);
+    $('srv-ratio').textContent = ratio + '%';
+    $('srv-saved').textContent = formatBytes(saved);
+    $('srv-time').textContent = timeMs.toFixed(2) + ' ms';
+
+    const barOriginal = $('bar-original');
+    const barCompressed = $('bar-compressed');
+    barOriginal.style.width = '100%';
+    barOriginal.textContent = formatBytes(original);
+    const compressedPct = original > 0 ? (compressed / original) * 100 : 100;
+    barCompressed.style.width = compressedPct + '%';
+    barCompressed.textContent = formatBytes(compressed);
+  }
+
+  function displayBrowserEntry(entry) {
+    const transferSize = entry.transferSize;
+    const ttfb = entry.responseStart - entry.requestStart;
+    const totalTime = entry.responseEnd - entry.startTime;
+    const downloadTime = entry.responseEnd - entry.responseStart;
+
+    $('brw-transfer').textContent = transferSize > 0 ? formatBytes(transferSize) : 'Not available';
+    $('brw-ttfb').textContent = ttfb >= 0 ? ttfb.toFixed(2) + ' ms' : 'Not available';
+    $('brw-total').textContent = totalTime >= 0 ? totalTime.toFixed(2) + ' ms' : 'Not available';
+    $('brw-download').textContent = downloadTime >= 0 ? downloadTime.toFixed(2) + ' ms' : 'Not available';
+  }
+
+  function setBrowserStatsUnavailable(msg) {
+    $('brw-transfer').textContent = msg;
+    $('brw-ttfb').textContent = msg;
+    $('brw-total').textContent = msg;
+    $('brw-download').textContent = msg;
+  }
+
+  async function fetchCompression() {
+    clearError();
+    const url = '/api/data?t=' + Date.now();
+    const absoluteUrl = new URL(url, window.location.origin).href;
+
+    performance.clearResourceTimings();
+
+    if (typeof PerformanceObserver !== 'undefined') {
+      var observer = new PerformanceObserver(function (list) {
+        var entries = list.getEntriesByName(absoluteUrl, 'resource');
+        if (entries.length > 0) {
+          displayBrowserEntry(entries[entries.length - 1]);
+          observer.disconnect();
+        }
+      });
+      observer.observe({ type: 'resource', buffered: true });
+    }
+
+    try {
+      const response = await fetch(url);
+
+      if (!response.ok) {
+        const err = await response.json();
+        showError(err.error || 'Request failed');
+        return;
+      }
+
+      updateNegotiation(response.headers);
+      updateServerStats(response.headers);
+
+      const text = await response.text();
+      $('payload-preview').textContent = text.substring(0, 2000) + (text.length > 2000 ? '\n...' : '');
+
+      if (typeof PerformanceObserver === 'undefined') {
+        setTimeout(function () {
+          var entries = performance.getEntriesByName(absoluteUrl, 'resource');
+          if (entries.length > 0) {
+            displayBrowserEntry(entries[entries.length - 1]);
+          } else {
+            setBrowserStatsUnavailable('Not available');
+          }
+        }, 200);
+      }
+    } catch (e) {
+      showError('Fetch failed: ' + e.message);
+      if (observer) observer.disconnect();
+    }
+  }
+
+  $('refresh-btn').addEventListener('click', fetchCompression);
+
+  fetchCompression();
+})();
+  </script>
+</body>
+</html>
